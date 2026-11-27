@@ -1,0 +1,82 @@
+{
+  "patient": {
+    "id": "P001",
+    "age": 35,
+    "sex": "male",
+    "synthetic": true
+  },
+  "examinations": [
+    {
+      "id": "EX001",
+      "date": "2026-05-20",
+      "results": {
+        "hemoglobin": 148,
+        "erythrocytes": 4.9,
+        "leukocytes": 6.2,
+        "platelets": 245,
+        "glucose": 4.8,
+        "cholesterol": 4.7,
+        "creatinine": 85,
+        "alt": 24,
+        "ast": 22,
+        "ferritin": 95,
+        "crp": 1.2,
+        "tsh": 2.1
+      }
+    },
+    {
+      "id": "EX002",
+      "date": "2026-07-20",
+      "results": {
+        "hemoglobin": 140,
+        "erythrocytes": 4.7,
+        "leukocytes": 6.8,
+        "platelets": 260,
+        "glucose": 5.2,
+        "cholesterol": 5.0,
+        "creatinine": 88,
+        "alt": 30,
+        "ast": 25,
+        "ferritin": 62,
+        "crp": 2.4,
+        "tsh": 2.3
+      }
+    },
+    {
+      "id": "EX003",
+      "date": "2026-09-20",
+      "results": {
+        "hemoglobin": 132,
+        "erythrocytes": 4.4,
+        "leukocytes": 9.8,
+        "platelets": 285,
+        "glucose": 5.8,
+        "cholesterol": 5.6,
+        "creatinine": 92,
+        "alt": 48,
+        "ast": 35,
+        "ferritin": 34,
+        "crp": 8.6,
+        "tsh": 2.5
+      }
+    },
+    {
+      "id": "EX004",
+      "date": "2026-11-20",
+      "results": {
+        "hemoglobin": 124,
+        "erythrocytes": 4.1,
+        "leukocytes": 7.4,
+        "platelets": 290,
+        "glucose": 5.9,
+        "cholesterol": 5.8,
+        "creatinine": 90,
+        "alt": 38,
+        "ast": 29,
+        "ferritin": 18,
+        "crp": 3.2,
+        "tsh": 2.4
+      }
+    }
+  ]
+}

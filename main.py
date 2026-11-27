@@ -1,16 +1,43 @@
-# This is a sample Python script.
-
-# Press ⌃R to execute it or replace it with your code.
-# Press Double ⇧ to search everywhere for classes, files, tool windows, actions, and settings.
+from agent import create_agent
 
 
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press ⌘F8 to toggle the breakpoint.
+def main():
+    agent = create_agent()
+
+    config = {
+        "configurable": {
+            "thread_id": "biomarker_session",
+        },
+        "recursion_limit": 50,
+    }
+
+    print("=" * 60)
+    print("BioMarker AI")
+    print("Интеллектуальный агент анализа биомаркеров")
+    print("Для завершения работы введите 'выход'.")
+    print("=" * 60)
+
+    while True:
+        user_input = input("\nПользователь: ").strip()
+
+        if user_input.lower() in {"выход", "exit", "quit"}:
+            print("Сеанс завершён.")
+            break
+
+        if not user_input:
+            continue
+
+        try:
+            response = agent.invoke(
+                {"messages": [("user", user_input)]},
+                config=config,
+            )
+
+            print(f"\nBioMarker AI: {response['messages'][-1].content}")
+
+        except Exception as error:
+            print(f"\nОшибка выполнения: {error}")
 
 
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('PyCharm')
-
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+if __name__ == "__main__":
+    main()

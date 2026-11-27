@@ -1,0 +1,74 @@
+{
+  "hemoglobin": {
+    "name": "Гемоглобин",
+    "unit": "г/л",
+    "reference_min": 130,
+    "reference_max": 170
+  },
+  "erythrocytes": {
+    "name": "Эритроциты",
+    "unit": "10^12/л",
+    "reference_min": 4.3,
+    "reference_max": 5.7
+  },
+  "leukocytes": {
+    "name": "Лейкоциты",
+    "unit": "10^9/л",
+    "reference_min": 4.0,
+    "reference_max": 9.0
+  },
+  "platelets": {
+    "name": "Тромбоциты",
+    "unit": "10^9/л",
+    "reference_min": 150,
+    "reference_max": 400
+  },
+  "glucose": {
+    "name": "Глюкоза натощак",
+    "unit": "ммоль/л",
+    "reference_min": 3.9,
+    "reference_max": 5.5
+  },
+  "cholesterol": {
+    "name": "Общий холестерин",
+    "unit": "ммоль/л",
+    "reference_min": null,
+    "reference_max": 5.2
+  },
+  "creatinine": {
+    "name": "Креатинин",
+    "unit": "мкмоль/л",
+    "reference_min": 62,
+    "reference_max": 106
+  },
+  "alt": {
+    "name": "АЛТ",
+    "unit": "Ед/л",
+    "reference_min": null,
+    "reference_max": 41
+  },
+  "ast": {
+    "name": "АСТ",
+    "unit": "Ед/л",
+    "reference_min": null,
+    "reference_max": 40
+  },
+  "ferritin": {
+    "name": "Ферритин",
+    "unit": "мкг/л",
+    "reference_min": 30,
+    "reference_max": 300
+  },
+  "crp": {
+    "name": "С-реактивный белок",
+    "unit": "мг/л",
+    "reference_min": null,
+    "reference_max": 5
+  },
+  "tsh": {
+    "name": "ТТГ",
+    "unit": "мМЕ/л",
+    "reference_min": 0.4,
+    "reference_max": 4.0
+  }
+}
