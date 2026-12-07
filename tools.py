@@ -32,6 +32,14 @@ def find_examination(identifier: str) -> dict | None:
     )
 
 
+def find_preceding_examination(exam: dict) -> dict | None:
+    return max(
+        (item for item in EXAMINATIONS if item["date"] < exam["date"]),
+        key=lambda item: item["date"],
+        default=None,
+    )
+
+
 def get_status(value: float, biomarker: dict) -> str:
     """Determine the measurement status."""
     lower = biomarker["reference_min"]
@@ -171,6 +179,7 @@ def compare_examinations(first_id: str, second_id: str) -> dict:
         change = second_value - first_value
 
         comparison.append({
+            "key": key,
             "name": biomarker["name"],
             "unit": biomarker["unit"],
             "first_value": first_value,
@@ -194,17 +203,21 @@ def compare_examinations(first_id: str, second_id: str) -> dict:
 
 
 @tool
-def get_biomarker_info(biomarker_key: str) -> dict:
-    """Get biomarker name, measurement unit and reference range by English key."""
-    key = biomarker_key.strip().lower()
+def get_biomarker_info(biomarker_key: str = "", biomarker_keys: list[str] | None = None) -> dict:
+    """Get units and ranges by one English key or by a list of English keys in a single call."""
+    if biomarker_keys is not None:
+        if biomarker_key or not biomarker_keys:
+            return {"error": "Укажите один ключ или один непустой список ключей"}
+        keys = dict.fromkeys(key.strip().lower() for key in biomarker_keys)
+        return {
+            "biomarkers": [{"key": key, **BIOMARKERS[key]} for key in keys if key in BIOMARKERS],
+            "unknown_keys": [key for key in keys if key not in BIOMARKERS],
+        }
 
+    key = biomarker_key.strip().lower()
     if key not in BIOMARKERS:
         return {"error": "Биомаркер не найден"}
-
-    return {
-        "key": key,
-        **BIOMARKERS[key],
-    }
+    return {"key": key, **BIOMARKERS[key]}
 
 
 TOOLS = [

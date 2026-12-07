@@ -65,7 +65,10 @@ def show_help():
 
 
 def show_agent_event(kind: str, **details):
-    if kind == "handoff":
+    if kind == "route" and details["roles"]:
+        route = " → ".join(AGENT_NAMES[role] for role in details["roles"])
+        console.print(f"План маршрутизатора · {route}", style="dim", markup=False)
+    elif kind == "handoff":
         source = AGENT_NAMES.get(details["source"], "Маршрутизатор")
         target = AGENT_NAMES[details["target"]]
         console.print(f"{source} → {target}", style="cyan", markup=False)
