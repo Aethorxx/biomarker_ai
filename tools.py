@@ -17,7 +17,12 @@ EXAMINATIONS = load_json("lab_results.json")["examinations"]
 
 
 def find_examination(identifier: str) -> dict | None:
-    """Find an examination by ID or date."""
+    """Find an examination by ID, date or relative position."""
+    if identifier in {"latest", "previous"}:
+        ordered = sorted(EXAMINATIONS, key=lambda exam: exam["date"], reverse=True)
+        index = 0 if identifier == "latest" else 1
+        return ordered[index] if index < len(ordered) else None
+
     return next(
         (
             exam for exam in EXAMINATIONS
@@ -44,11 +49,7 @@ def get_status(value: float, biomarker: dict) -> str:
 @tool
 def analyze_examination(examination_id: str = "latest") -> dict:
     """Analyze all biomarkers in an examination by ID, date or latest."""
-    exam = (
-        max(EXAMINATIONS, key=lambda item: item["date"])
-        if examination_id == "latest"
-        else find_examination(examination_id)
-    )
+    exam = find_examination(examination_id)
 
     if exam is None:
         return {"error": "Исследование не найдено"}
@@ -59,6 +60,7 @@ def analyze_examination(examination_id: str = "latest") -> dict:
         biomarker = BIOMARKERS[key]
 
         results.append({
+            "key": key,
             "name": biomarker["name"],
             "value": value,
             "unit": biomarker["unit"],
@@ -151,7 +153,7 @@ def analyze_dynamics(biomarker_key: str) -> dict:
 
 @tool
 def compare_examinations(first_id: str, second_id: str) -> dict:
-    """Compare two examinations specified by their IDs or dates."""
+    """Compare examinations by ID, date, 'latest' or 'previous' (second latest)."""
     first = find_examination(first_id)
     second = find_examination(second_id)
 

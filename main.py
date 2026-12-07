@@ -1,4 +1,8 @@
-from uuid import uuid4
+import argparse
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import WordCompleter
@@ -10,26 +14,29 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from agent import create_agent
+from agent import AGENT_NAMES, create_agent
+from storage import SessionStore
 
 
 console = Console()
+DATABASE = Path(__file__).with_name("sessions.sqlite3")
 
 COMMANDS = {
     "/help": "Список доступных команд",
-    "/clear": "Очистка экрана и сброс контекста диалога",
+    "/clear": "Начать новый диалог",
     "/exit": "Завершение работы",
 }
 
 
-def show_header():
+def show_header(session_id: str):
     """Display application header."""
     console.print(
         Panel(
-            "[bold cyan]BioMarker AI v1.0[/bold cyan]\n\n"
-            "Интеллектуальный агент анализа биомаркеров\n"
+            "[bold cyan]BioMarker AI 2.0[/bold cyan]\n\n"
+            "Анализ учебных лабораторных исследований\n"
             "[dim]LangChain · LangGraph · GigaChat API[/dim]\n\n"
-            "[green]● Агент готов к работе[/green]\n"
+            "[green]Система готова к работе[/green]\n"
+            f"[dim]Сеанс {session_id}[/dim]\n"
             "[dim]/help — команды | /clear — сброс | /exit — выход[/dim]",
             border_style="cyan",
             padding=(1, 2),
@@ -57,24 +64,19 @@ def show_help():
     )
 
 
-def create_session_config() -> dict:
-    """Create an isolated conversation configuration."""
-    return {
-        "configurable": {
-            "thread_id": str(uuid4()),
-        },
-        "recursion_limit": 50,
-    }
+def show_agent_event(kind: str, **details):
+    if kind == "handoff":
+        source = AGENT_NAMES.get(details["source"], "Маршрутизатор")
+        target = AGENT_NAMES[details["target"]]
+        console.print(f"{source} → {target}", style="cyan", markup=False)
+    elif kind == "tool":
+        agent = AGENT_NAMES[details["role"]]
+        arguments = json.dumps(details["arguments"], ensure_ascii=False)
+        console.print(f"{agent} → {details['name']} {arguments}", style="dim", markup=False)
 
 
-def main():
-    with console.status(
-        "[cyan]Инициализация агента...",
-        spinner="dots",
-    ):
-        agent = create_agent()
-
-    config = create_session_config()
+def run_dialog(store: SessionStore, session_id: str):
+    agent = create_agent(on_event=show_agent_event)
 
     session = PromptSession(
         history=InMemoryHistory(),
@@ -88,7 +90,7 @@ def main():
     )
 
     console.clear()
-    show_header()
+    show_header(session_id)
 
     while True:
         try:
@@ -109,11 +111,10 @@ def main():
                 continue
 
             if command == "/clear":
-                agent = create_agent()
-                config = create_session_config()
+                session_id = store.start()
                 console.clear()
-                show_header()
-                console.print("[green]Контекст диалога сброшен.[/green]")
+                show_header(session_id)
+                console.print("[green]Создан новый диалог.[/green]")
                 continue
 
             if command.startswith("/"):
@@ -126,12 +127,14 @@ def main():
                 "[cyan]BioMarker AI обрабатывает запрос...",
                 spinner="dots",
             ):
+                history = store.history(session_id)
                 response = agent.invoke(
-                    {"messages": [("user", user_input)]},
-                    config=config,
+                    {"request": user_input, "history": history},
+                    config={"recursion_limit": 12},
                 )
+                store.save(session_id, len(history), response)
 
-            answer = response["messages"][-1].content
+            answer = response["answer"]
 
             console.print(
                 Panel(
@@ -156,6 +159,20 @@ def main():
             )
 
     console.print("\n[cyan]Сеанс завершён.[/cyan]")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Многоагентная система BioMarker AI")
+    parser.add_argument("--session", help="Продолжить диалог с указанным ID")
+    parser.add_argument("--db", type=Path, default=DATABASE, help="Путь к базе SQLite")
+    args = parser.parse_args()
+    try:
+        with closing(sqlite3.connect(args.db)) as connection:
+            store = SessionStore(connection)
+            run_dialog(store, store.resume(args.session))
+    except (ValueError, KeyError, sqlite3.Error) as error:
+        console.print(Text(str(error), style="red"))
+        raise SystemExit(1) from error
 
 
 if __name__ == "__main__":
