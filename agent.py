@@ -10,7 +10,8 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from config import create_llm
-from overview import overview_tool, render_overview
+from monitoring import MonitoringRequest, monitor_biomarker, render_monitoring
+from overview import overview_tool, render_overview, tool_result
 from prompts import AGENT_PROMPTS, FINAL_RESPONSE_PROMPT, REFUSAL, ROUTER_PROMPT, ROUTER_RETRY_PROMPT
 from tools import (
     analyze_dynamics,
@@ -24,7 +25,7 @@ from tools import (
 
 AGENT_TOOLS = {
     "laboratory": [analyze_examination, detect_anomalies],
-    "analyst": [analyze_dynamics, compare_examinations],
+    "analyst": [analyze_dynamics, compare_examinations, monitor_biomarker],
     "reference": [get_biomarker_info],
 }
 AGENT_NAMES = {
@@ -57,6 +58,8 @@ class RoutePlan(BaseModel):
         default="", description="ID, дата или latest только для общего разбора исследования",
     )
 
+    monitoring: MonitoringRequest | None = None
+
     @model_validator(mode="after")
     def check_unique_roles(self):
         if len({step.role for step in self.steps}) != len(self.steps):
@@ -86,6 +89,7 @@ class Turn(TypedDict, total=False):
     plan: list[Step]
     contributions: list[Contribution]
     overview: Overview | None
+    monitoring: dict[str, str] | None
     refused: bool
     answer: str
 
@@ -155,7 +159,21 @@ def create_agent(llm=None, on_event: Callable[..., None] | None = None):
         if on_event is not None:
             on_event(kind, **details)
 
+    def monitoring_plan(parameters: dict[str, str], refused: bool = False) -> Turn:
+        request = MonitoringRequest.model_validate(parameters)
+        plan: list[Step] = [
+            {"role": "analyst", "task": "Построй хронологию и найди смену статусов"},
+            {"role": "reference", "task": "Укажи референсный интервал показателя"},
+        ]
+        notify("route", roles=[step["role"] for step in plan], refused=refused)
+        return {
+            "plan": plan, "refused": refused, "contributions": [],
+            "monitoring": request.model_dump(), "overview": None,
+        }
+
     def route(state: Turn) -> Turn:
+        if state.get("monitoring"):
+            return monitoring_plan(state["monitoring"])
         dialog = [*chat_history(state), HumanMessage(content=state["request"])]
         try:
             response = planner.invoke([SystemMessage(content=ROUTER_PROMPT), *dialog])
@@ -170,6 +188,9 @@ def create_agent(llm=None, on_event: Callable[..., None] | None = None):
                     "Повторите запрос или уточните, что нужно проверить."
                 ) from error
 
+        if decision.monitoring is not None and not decision.steps:
+            return monitoring_plan(decision.monitoring.model_dump(), refused=decision.refused)
+
         plan = build_steps(decision)
         overview = None
         if decision.overview_examination and not decision.steps and not decision.refused:
@@ -178,7 +199,10 @@ def create_agent(llm=None, on_event: Callable[..., None] | None = None):
                 previous = find_preceding_examination(exam)
                 overview = {"exam_id": exam["id"], "previous_id": previous["id"] if previous else None}
         notify("route", roles=[step["role"] for step in plan], refused=decision.refused)
-        return {"plan": plan, "refused": decision.refused, "contributions": [], "overview": overview}
+        return {
+            "plan": plan, "refused": decision.refused, "contributions": [],
+            "overview": overview, "monitoring": None,
+        }
 
     def next_step(state: Turn) -> str:
         index = len(state["contributions"])
@@ -196,8 +220,18 @@ def create_agent(llm=None, on_event: Callable[..., None] | None = None):
             source = previous[-1]["role"] if previous else "router"
             notify("handoff", source=source, target=role)
             overview = state.get("overview")
-            if overview:
-                request = overview_tool(role, overview["exam_id"], overview["previous_id"], previous)
+            monitoring = state.get("monitoring")
+            if overview or monitoring:
+                if overview:
+                    request = overview_tool(role, overview["exam_id"], overview["previous_id"], previous)
+                elif role == "analyst":
+                    request = monitor_biomarker, monitoring
+                else:
+                    analysis = tool_result(previous, monitor_biomarker)
+                    request = (
+                        (get_biomarker_info, {"biomarker_key": analysis["key"]})
+                        if "key" in analysis else None
+                    )
                 evidence = []
                 if request:
                     tool, arguments = request
@@ -281,6 +315,11 @@ def create_agent(llm=None, on_event: Callable[..., None] | None = None):
         contributions = state["contributions"]
         if state.get("overview"):
             return {"answer": render_overview(contributions)}
+        if state.get("monitoring"):
+            answer = render_monitoring(state["monitoring"], contributions)
+            if state["refused"]:
+                answer += "\n\n" + REFUSAL
+            return {"answer": answer}
         sections = [item["answer"] for item in contributions]
         if len(sections) > 1:
             sections = [

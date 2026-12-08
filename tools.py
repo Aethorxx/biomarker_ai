@@ -114,6 +114,20 @@ def detect_anomalies(examination_id: str = "latest") -> dict:
     }
 
 
+def biomarker_history(key: str) -> list[dict]:
+    biomarker = BIOMARKERS[key]
+    return [
+        {
+            "date": exam["date"],
+            "examination_id": exam["id"],
+            "value": exam["results"][key],
+            "status": get_status(exam["results"][key], biomarker),
+        }
+        for exam in sorted(EXAMINATIONS, key=lambda item: item["date"])
+        if key in exam["results"]
+    ]
+
+
 @tool
 def analyze_dynamics(biomarker_key: str) -> dict:
     """Analyze biomarker history using its English key, e.g. ferritin."""
@@ -123,17 +137,10 @@ def analyze_dynamics(biomarker_key: str) -> dict:
         return {"error": "Биомаркер не найден"}
 
     biomarker = BIOMARKERS[key]
-    history = []
-
-    for exam in sorted(EXAMINATIONS, key=lambda item: item["date"]):
-        if key in exam["results"]:
-            value = exam["results"][key]
-
-            history.append({
-                "date": exam["date"],
-                "value": value,
-                "status": get_status(value, biomarker),
-            })
+    history = [
+        {"date": item["date"], "value": item["value"], "status": item["status"]}
+        for item in biomarker_history(key)
+    ]
 
     if len(history) < 2:
         return {"error": "Недостаточно данных для анализа динамики"}

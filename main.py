@@ -22,6 +22,7 @@ console = Console()
 DATABASE = Path(__file__).with_name("sessions.sqlite3")
 
 COMMANDS = {
+    "/monitor": "Мониторинг показателя. Пример: /monitor ferritin 2026-07-01 2026-11-30",
     "/help": "Список доступных команд",
     "/clear": "Начать новый диалог",
     "/exit": "Завершение работы",
@@ -32,12 +33,12 @@ def show_header(session_id: str):
     """Display application header."""
     console.print(
         Panel(
-            "[bold cyan]BioMarker AI 2.0[/bold cyan]\n\n"
-            "Анализ учебных лабораторных исследований\n"
+            "[bold cyan]BioMarker AI · Мониторинг[/bold cyan]\n\n"
+            "Динамика показателей по учебным исследованиям\n"
             "[dim]LangChain · LangGraph · GigaChat API[/dim]\n\n"
             "[green]Система готова к работе[/green]\n"
             f"[dim]Сеанс {session_id}[/dim]\n"
-            "[dim]/help — команды | /clear — сброс | /exit — выход[/dim]",
+            "[dim]/monitor ferritin — хронология | /help — команды | /exit — выход[/dim]",
             border_style="cyan",
             padding=(1, 2),
         )
@@ -120,7 +121,17 @@ def run_dialog(store: SessionStore, session_id: str):
                 console.print("[green]Создан новый диалог.[/green]")
                 continue
 
-            if command.startswith("/"):
+            request = {"request": user_input}
+            parts = command.split()
+            if parts[0] == "/monitor":
+                if not 2 <= len(parts) <= 4 or parts[1] == "-":
+                    console.print("Используйте /monitor ключ [дата начала] [дата окончания].", style="yellow")
+                    continue
+                request["monitoring"] = dict(zip(
+                    ("biomarker_key", "start_date", "end_date"),
+                    ("" if value == "-" else value for value in parts[1:]),
+                ))
+            elif command.startswith("/"):
                 console.print(
                     "[yellow]Неизвестная команда. Используйте /help.[/yellow]"
                 )
@@ -132,7 +143,7 @@ def run_dialog(store: SessionStore, session_id: str):
             ):
                 history = store.history(session_id)
                 response = agent.invoke(
-                    {"request": user_input, "history": history},
+                    {**request, "history": history},
                     config={"recursion_limit": 12},
                 )
                 store.save(session_id, len(history), response)
