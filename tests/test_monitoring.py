@@ -74,5 +74,7 @@ def test_router_hands_monitoring_to_the_same_verified_workflow():
     }])])
     result = create_agent(model).invoke({"request": "Когда СРБ вернулся в интервал после 1 сентября?"})
     assert len(model.seen) == 1
-    assert "выше интервала → в интервале" in result["answer"]
-    assert "2026-11-20" in result["answer"]
+    answer = result["answer"]
+    assert "выше интервала → в интервале" in answer
+    assert "2026-11-20" in answer
+    assert answer.index("### Смена статуса") < answer.index("### Замеры по датам")

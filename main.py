@@ -8,17 +8,28 @@ from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import WordCompleter
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.styles import Style
-from rich.console import Console
+from rich import box
+from rich.console import Console, Group
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
+from rich.theme import Theme
 
 from agent import AGENT_NAMES, create_agent
 from storage import SessionStore
 
 
-console = Console()
+console = Console(theme=Theme({
+    "trend.accent": "bright_magenta",
+    "trend.signal": "yellow",
+    "trend.heading": "bold bright_magenta",
+    "markdown.h3": "bold bright_magenta",
+    "markdown.strong": "bold yellow",
+    "markdown.table.border": "magenta",
+    "markdown.table.header": "yellow",
+    "status.spinner": "bright_magenta",
+}))
 DATABASE = Path(__file__).with_name("sessions.sqlite3")
 
 COMMANDS = {
@@ -31,29 +42,31 @@ COMMANDS = {
 
 def show_header(session_id: str):
     """Display application header."""
-    console.print(
-        Panel(
-            "[bold cyan]BioMarker AI · Мониторинг[/bold cyan]\n\n"
-            "Динамика показателей по учебным исследованиям\n"
-            "[dim]LangChain · LangGraph · GigaChat API[/dim]\n\n"
-            "[green]Система готова к работе[/green]\n"
-            f"[dim]Сеанс {session_id}[/dim]\n"
-            "[dim]/monitor ferritin — хронология | /help — команды | /exit — выход[/dim]",
-            border_style="cyan",
-            padding=(1, 2),
-        )
-    )
+    console.print(Panel(
+        Group(
+            Text("Динамика показателей по учебным исследованиям"),
+            Text.assemble(("/monitor ferritin", "trend.signal"), "   Хронология ферритина"),
+            Text.assemble(("/help", "trend.signal"), "   Команды    ", ("/exit", "trend.signal"), "   Выход"),
+        ),
+        title="BioMarker AI · Динамика",
+        title_align="left",
+        subtitle=f"Сеанс {session_id}",
+        subtitle_align="right",
+        box=box.ROUNDED,
+        border_style="trend.accent",
+        padding=(1, 2),
+    ))
 
 
 def show_help():
     """Display available CLI commands."""
     table = Table(
-        title="Доступные команды",
-        border_style="cyan",
-        header_style="bold cyan",
+        title="Команды динамики",
+        box=box.SIMPLE,
+        header_style="trend.heading",
     )
 
-    table.add_column("Команда", style="cyan")
+    table.add_column("Команда", style="trend.signal")
     table.add_column("Описание")
 
     for command, description in COMMANDS.items():
@@ -68,15 +81,15 @@ def show_help():
 def show_agent_event(kind: str, **details):
     if kind == "route" and details["roles"]:
         route = " → ".join(AGENT_NAMES[role] for role in details["roles"])
-        console.print(f"План маршрутизатора · {route}", style="dim", markup=False)
+        console.print(f"План · {route}", style="trend.accent", markup=False)
     elif kind == "handoff":
         source = AGENT_NAMES.get(details["source"], "Маршрутизатор")
         target = AGENT_NAMES[details["target"]]
-        console.print(f"{source} → {target}", style="cyan", markup=False)
+        console.print(f"{source} → {target}", style="trend.accent", markup=False)
     elif kind == "tool":
         agent = AGENT_NAMES[details["role"]]
         arguments = json.dumps(details["arguments"], ensure_ascii=False)
-        console.print(f"{agent} → {details['name']} {arguments}", style="dim", markup=False)
+        console.print(f"{agent} · {details['name']} {arguments}", style="trend.signal", markup=False)
 
 
 def run_dialog(store: SessionStore, session_id: str):
@@ -89,7 +102,7 @@ def run_dialog(store: SessionStore, session_id: str):
             ignore_case=True,
         ),
         style=Style.from_dict({
-            "prompt": "#38bdf8 bold",
+            "prompt": "#ff78d1 bold",
         }),
     )
 
@@ -99,7 +112,7 @@ def run_dialog(store: SessionStore, session_id: str):
     while True:
         try:
             user_input = session.prompt(
-                [("class:prompt", "-❯ ")]
+                [("class:prompt", "Динамика › ")]
             ).strip()
 
             if not user_input:
@@ -118,7 +131,7 @@ def run_dialog(store: SessionStore, session_id: str):
                 session_id = store.start()
                 console.clear()
                 show_header(session_id)
-                console.print("[green]Создан новый диалог.[/green]")
+                console.print("Создан новый диалог.", style="trend.accent")
                 continue
 
             request = {"request": user_input}
@@ -138,7 +151,7 @@ def run_dialog(store: SessionStore, session_id: str):
                 continue
 
             with console.status(
-                "[cyan]BioMarker AI обрабатывает запрос...",
+                "[trend.accent]Обрабатываю запрос…[/trend.accent]",
                 spinner="dots",
             ):
                 history = store.history(session_id)
@@ -153,9 +166,10 @@ def run_dialog(store: SessionStore, session_id: str):
             console.print(
                 Panel(
                     Markdown(str(answer)),
-                    title="[bold green]BioMarker AI[/bold green]",
+                    title="Отчёт по динамике" if response.get("monitoring") else "Ответ агента",
                     title_align="left",
-                    border_style="green",
+                    box=box.ROUNDED,
+                    border_style="trend.signal",
                     padding=(1, 2),
                 )
             )
@@ -172,7 +186,7 @@ def run_dialog(store: SessionStore, session_id: str):
                 )
             )
 
-    console.print("\n[cyan]Сеанс завершён.[/cyan]")
+    console.print("\nСеанс завершён.", style="trend.accent")
 
 
 def main():

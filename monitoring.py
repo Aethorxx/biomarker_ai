@@ -80,7 +80,7 @@ def render_monitoring(request, contributions):
     if len(history) > 1:
         period += f" — {history[-1]['date']}"
     sections = [
-        f"**Мониторинг — {result['name']}, {result['unit']}**",
+        f"### {result['name']} · {result['unit']}",
         f"Период измерений **{period}**. Замеров: **{len(history)}**.",
     ]
     if request["start_date"] or request["end_date"]:
@@ -110,7 +110,6 @@ def render_monitoring(request, contributions):
     for item in history:
         status = STATUS[item["status"]]
         table.append(f"| {item['date']} | {item['examination_id']} | {number(item['value'])} | {status} |")
-    sections.append("\n".join(table))
 
     events = []
     if history[0]["status"] != "within_reference":
@@ -123,6 +122,6 @@ def render_monitoring(request, contributions):
     if len(history) > 1 and not result["transitions"]:
         events.append("- Между замерами в выбранном периоде статус не менялся.")
     if events:
-        sections.append("### Переходы между статусами\n\n" + "\n".join(events))
-    sections.append("Даты относятся к фактическим замерам учебного набора.")
+        sections.append("### Смена статуса\n\n" + "\n".join(events))
+    sections.append("### Замеры по датам\n\n" + "\n".join(table))
     return "\n\n".join(sections)
